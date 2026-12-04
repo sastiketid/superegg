@@ -101,7 +101,11 @@
         <div id="jogja-section" class="hidden">
           <div id="jg-langkah-foto">
             <div class="form-group"><label>Titik siapa?</label>
-              <select id="jg-pencari"></select></div>
+              <div class="custom-select-wrapper">
+                <input type="text" id="jg-pencari-input" class="custom-select-input" placeholder="-- Pilih Pencari Titik --" autocomplete="off">
+                <input type="hidden" id="jg-pencari-val">
+                <ul id="jg-pencari-list" class="custom-select-list"></ul>
+              </div></div>
             <button type="button" class="btn-primary" id="jg-btn-galeri" onclick="jgBukaGaleri()">Pilih Foto dari Galeri</button>
             <p id="jg-status" class="hidden">Membaca watermark…</p>
             <input type="file" id="jg-file" accept="image/*" class="hidden">

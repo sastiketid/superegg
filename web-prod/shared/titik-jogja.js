@@ -49,12 +49,11 @@ function mulaiModeJogja() {
   jgMuatLeaflet().catch(() => {}); // mulai muat di latar belakang
   if (!jgSiap) {
     jgSiap = true;
-    const sel = jgEl('pencari');
-    sel.innerHTML = '<option value="">Pilih pencari titik…</option>' +
-      PENCARI_TITIK.map(p => `<option value="${p}">${p}</option>`).join('');
+    // Dropdown pencari memakai komponen custom-select yang sama dengan dropdown lain (initCustomDropdown, app.js).
+    dropdownData['jg-pencari'] = PENCARI_TITIK.map(p => ({ label: p, value: p }));
+    initCustomDropdown('jg-pencari', nilai => localStorage.setItem(KEY_PENCARI_TITIK, nilai));
     const tersimpan = localStorage.getItem(KEY_PENCARI_TITIK);
-    if (PENCARI_TITIK.includes(tersimpan)) sel.value = tersimpan;
-    sel.addEventListener('change', () => localStorage.setItem(KEY_PENCARI_TITIK, sel.value));
+    if (PENCARI_TITIK.includes(tersimpan)) { jgEl('pencari-input').value = tersimpan; jgEl('pencari-val').value = tersimpan; }
     ['lat', 'long'].forEach(k => jgEl(k).addEventListener('input', () => { jgTandaiManual(); jgPindahkanPin(true); jgPerbaruiCentang(); }));
     ISIAN_JOGJA.forEach(k => jgEl(k).addEventListener('input', () => jgEl(k).classList.remove('isian-cek')));
     jgEl('file').addEventListener('change', jgPilihFile);
@@ -83,7 +82,7 @@ function jgKeLangkah(langkah) {
 
 function jgBukaGaleri() {
   if (jgSedangBaca) return;
-  if (!jgEl('pencari').value) return tampilAlert('warning', 'Pilih Pencari', 'Pilih nama pencari titik dulu sebelum memilih foto.');
+  if (!jgEl('pencari-val').value) return tampilAlert('warning', 'Pilih Pencari', 'Pilih nama pencari titik dulu sebelum memilih foto.');
   jgEl('file').value = '';
   jgEl('file').click();
 }
@@ -284,7 +283,7 @@ function jgPerbaruiCentang() {
 function jgAmbilData() {
   const ll = jgLatLongValid();
   return {
-    pencari: jgEl('pencari').value,
+    pencari: jgEl('pencari-val').value,
     nama: jgEl('nama').value.trim(),
     pemilik: jgEl('pemilik').value.trim(),
     hp: jgEl('hp').value.trim(),

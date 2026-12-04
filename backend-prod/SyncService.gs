@@ -146,7 +146,39 @@ function syncDariDbInternal(data) {
     return { success: true, dihapus: dihapus };
   }
 
+  // Buka Titik Jogja: satu baris per titik di sheet TITIK_JOGJA. Idempoten: kalau event dikirim ulang
+  // dan baris sudah punya Link Foto, foto tidak diupload lagi.
+  if (data.jenis === 'titikJogja') {
+    const sheet = ambilSheetTitikJogja();
+    const rowLama = cariBarisById(sheet, COL_JOGJA_ID, isi.id);
+    let foto = rowLama === -1 ? "" : String(sheet.getRange(rowLama, COL_JOGJA_LINK_FOTO).getValue() || "");
+    if (data.foto && !foto) {
+      const folder = ambilOrBuatFolderBersama(DRIVE_FOLDER_ID_BUKTI_V2, "TITIK_JOGJA");
+      foto = uploadFotoBase64(folder, data.foto, data.namaFile).getUrl();
+    }
+    const dicatat = isi.dicatat ? new Date(isi.dicatat) : null;
+    const row = tulisBarisById(sheet, COL_JOGJA_ID, isi.id, COL_JOGJA_PENCARI, [
+      isi.pencari || "", isi.waktuFoto || "", isi.nama || "", isi.pemilik || "", isi.hp || "",
+      isi.latlong || "", isi.alamat || "", isi.keterangan || "", isi.statusLokasi || "",
+      foto, (dicatat && !isNaN(dicatat.getTime())) ? dicatat : ""
+    ], [COL_JOGJA_HP, COL_JOGJA_LATLONG]);
+    if (!sheet.getRange(row, COL_JOGJA_NO).getValue()) sheet.getRange(row, COL_JOGJA_NO).setValue(row - 1);
+    return { success: true, foto: foto };
+  }
+
   return { success: false, message: "Jenis sinkron tidak dikenal: " + data.jenis };
+}
+
+// Sheet TITIK_JOGJA dibuat otomatis (judul tebal + baris 1 dibekukan) saat titik pertama masuk.
+function ambilSheetTitikJogja() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME_TITIK_JOGJA);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME_TITIK_JOGJA);
+    sheet.getRange(1, 1, 1, JUDUL_TITIK_JOGJA.length).setValues([JUDUL_TITIK_JOGJA]).setFontWeight("bold");
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
 }
 
 // ---------- Sheet -> DB (edit manual) ----------

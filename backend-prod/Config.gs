@@ -70,3 +70,20 @@ const API_PUSH_EDIT_URL = "https://supermuncul-api.imaga.site/sheet-edit";
 
 // Nama hari Indonesia, index sesuai Date.getDay() (0=Minggu ... 6=Sabtu)
 const HARI_INDONESIA = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'];
+
+// Sheet TITIK_JOGJA (Buka Titik Jogja): kolom A-M, satu baris per titik, kunci = ID di kolom M.
+const SHEET_NAME_TITIK_JOGJA = "TITIK_JOGJA";
+const COL_JOGJA_NO = 1;
+const COL_JOGJA_PENCARI = 2;
+const COL_JOGJA_WAKTU_FOTO = 3;
+const COL_JOGJA_NAMA = 4;
+const COL_JOGJA_PEMILIK = 5;
+const COL_JOGJA_HP = 6;
+const COL_JOGJA_LATLONG = 7;
+const COL_JOGJA_ALAMAT = 8;
+const COL_JOGJA_KETERANGAN = 9;
+const COL_JOGJA_STATUS = 10;
+const COL_JOGJA_LINK_FOTO = 11;
+const COL_JOGJA_DICATAT = 12;
+const COL_JOGJA_ID = 13;
+const JUDUL_TITIK_JOGJA = ["No", "Pencari Titik", "Waktu Foto", "Nama Warung", "Pemilik", "No WA", "Lat Long", "Alamat", "Keterangan", "Status Lokasi", "Link Foto", "Dicatat", "ID"];

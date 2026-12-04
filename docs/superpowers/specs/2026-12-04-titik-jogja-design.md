@@ -271,3 +271,13 @@ create table if not exists titik_jogja (
 - Detail regex & normalisasi salah baca, berdasarkan keluaran Tesseract nyata dari foto contoh.
 - Implementasi Open Location Code (pustaka npm kecil atau ±60 baris sendiri).
 - Penyesuaian ekspor/penyelarasan sheet untuk jenis baru.
+
+## Tambahan 4 Des 2026 (disetujui pengguna setelah rilis pertama)
+
+**1. Mode "Ambil Foto Langsung" di Titik Jogja** — untuk titik yang didatangi langsung (bukan rekap foto lama).
+- Layar awal mode Jogja: "Titik siapa?" lalu dua tombol: **Ambil Foto Langsung** dan **Pilih Foto dari Galeri** (alur lama, tidak berubah).
+- Alur langsung = alur Buka Titik biasa: isi formulir dulu (Nama Warung, Pemilik, No WA, Catatan/Keterangan; tanpa titipan awal) → **Ambil Foto** (ambil GPS HP, buka kamera `capture=environment`) → watermark otomatis tercetak di foto (WAKTU, TITIK JOGJA: nama, PENCARI, LATITUDE, LONGITUDE) → "Cek Kembali Data!" → Kirim Final → `submitTitikJogja`.
+- Lat/long dari GPS (tanpa OCR, tanpa konfirmasi lokasi). Waktu Foto = waktu foto diambil. Alamat kosong.
+- `statusLokasi` = `'GPS langsung'` (nilai ketiga yang diterima server; hanya di DB).
+
+**2. Sheet TITIK_JOGJA dirampingkan** menjadi 10 kolom A–J: No, Pencari Titik, Waktu Foto, Nama Warung, Pemilik, No WA, Lat Long, Keterangan, Link Foto, ID. Alamat, Status Lokasi, Dicatat **tidak** ditulis ke sheet (tetap disimpan di Postgres `titik_jogja`). Tab TITIK_JOGJA lama (hanya baris UJI) dihapus pengguna; GAS membuatnya ulang dengan judul baru.

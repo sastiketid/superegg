@@ -3,7 +3,7 @@ const { koordinatValid, teksLatLong, fotoValid } = require('./lib');
 const { normalHp } = require('./watermark');
 
 const PENCARI_TITIK = ['Guntur', 'Sakha'];
-const STATUS_LOKASI = ['Terverifikasi', 'Dicek manual'];
+const STATUS_LOKASI = ['Terverifikasi', 'Dicek manual', 'GPS langsung'];
 
 function validasiTitikJogja(d) {
   d = d || {};

@@ -40,3 +40,7 @@ test('validasi_hpTerlaluPendek', () => {
   assert.deepStrictEqual(validasiTitikJogja({ ...dasar(), hp: '123' }), { ok: false, pesan: 'No WA tidak valid.' });
 });
 test('validasi_hpKosong', () => assert.strictEqual(validasiTitikJogja({ ...dasar(), hp: '' }).nilai.hp, ''));
+
+test('validasi_statusGpsLangsung', () => {
+  assert.strictEqual(validasiTitikJogja({ ...dasar(), statusLokasi: 'GPS langsung' }).nilai.statusLokasi, 'GPS langsung');
+});

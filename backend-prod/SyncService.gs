@@ -156,13 +156,11 @@ function syncDariDbInternal(data) {
       const folder = ambilOrBuatFolderBersama(DRIVE_FOLDER_ID_BUKTI_V2, "TITIK_JOGJA");
       foto = uploadFotoBase64(folder, data.foto, data.namaFile).getUrl();
     }
-    const dicatat = isi.dicatat ? new Date(isi.dicatat) : null;
     const row = tulisBarisById(sheet, COL_JOGJA_ID, isi.id, COL_JOGJA_PENCARI, [
       teksSheetJogja(isi.pencari), teksSheetJogja(isi.waktuFoto), teksSheetJogja(isi.nama), teksSheetJogja(isi.pemilik),
-      teksSheetJogja(isi.hp), teksSheetJogja(isi.latlong), teksSheetJogja(isi.alamat), teksSheetJogja(isi.keterangan),
-      teksSheetJogja(isi.statusLokasi), foto, (dicatat && !isNaN(dicatat.getTime())) ? dicatat : ""
+      teksSheetJogja(isi.hp), teksSheetJogja(isi.latlong), teksSheetJogja(isi.keterangan), foto
     ], [COL_JOGJA_PENCARI, COL_JOGJA_WAKTU_FOTO, COL_JOGJA_NAMA, COL_JOGJA_PEMILIK, COL_JOGJA_HP,
-        COL_JOGJA_LATLONG, COL_JOGJA_ALAMAT, COL_JOGJA_KETERANGAN, COL_JOGJA_STATUS]);
+        COL_JOGJA_LATLONG, COL_JOGJA_KETERANGAN]);
     if (!sheet.getRange(row, COL_JOGJA_NO).getValue()) sheet.getRange(row, COL_JOGJA_NO).setValue(row - 1);
     return { success: true, foto: foto };
   }

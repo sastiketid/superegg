@@ -45,6 +45,12 @@ services:
       PGPASSWORD: ${PG_PASSWORD}
       NODE_OPTIONS: --max-old-space-size=72
       OMP_THREAD_LIMIT: "1"
+      MAGICK_WIDTH_LIMIT: "4000"
+      MAGICK_HEIGHT_LIMIT: "4000"
+      MAGICK_AREA_LIMIT: 16MP
+      MAGICK_MEMORY_LIMIT: 128MiB
+      MAGICK_MAP_LIMIT: 128MiB
+      MAGICK_DISK_LIMIT: "0"
     ports:
       - "127.0.0.1:8082:3000"   # hanya lokal; publik lewat Cloudflare Tunnel
     depends_on:

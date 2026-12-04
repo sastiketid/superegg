@@ -12,6 +12,18 @@ const LAPIS = [
 
 const TIMEOUT_LAPIS_MS = 6000;
 const TIMEOUT_TOTAL_MS = 20000;
+const BATAS_ANTRE_MS = 35000; // klien menyerah di 40 dtk; job yang menunggu antrean lebih lama dari ini dilewati
+
+// Batas sumber daya ImageMagick (foto tak tepercaya dari endpoint publik). Dipasang lewat env DAN argumen -limit.
+const BATAS_MAGICK = { WIDTH: '4000', HEIGHT: '4000', AREA: '16MP', MEMORY: '128MiB', MAP: '128MiB', DISK: '0' };
+const ARG_LIMIT = Object.entries(BATAS_MAGICK).flatMap(([k, v]) => ['-limit', k.toLowerCase(), v]);
+
+// Env minimal untuk proses anak: tanpa PGPASSWORD / API_KEY / SYNC_SECRET.
+function envAnak(env = process.env) {
+  const e = { PATH: env.PATH, OMP_THREAD_LIMIT: env.OMP_THREAD_LIMIT || '1' };
+  for (const [k, v] of Object.entries(BATAS_MAGICK)) e['MAGICK_' + k + '_LIMIT'] = v;
+  return e;
+}
 
 let ekor = Promise.resolve();
 function antreSerial(fn) {
@@ -40,10 +52,10 @@ function dariTsv(tsv) {
 
 function jalankanLapis(jpeg, lapis, batasMs) {
   return new Promise((resolve, reject) => {
-    const im = spawn('magick', ['-', '-colorspace', 'Gray', '-resize', '200%', ...lapis.magick, 'png:-'],
-      { stdio: ['pipe', 'pipe', 'ignore'] });
+    const im = spawn('magick', [...ARG_LIMIT, 'jpeg:-', '-colorspace', 'Gray', '-resize', '200%', ...lapis.magick, 'png:-'],
+      { stdio: ['pipe', 'pipe', 'ignore'], env: envAnak() });
     const ts = spawn('tesseract', ['stdin', 'stdout', '-l', 'eng', '--psm', String(lapis.psm), 'tsv'],
-      { stdio: ['pipe', 'pipe', 'ignore'] });
+      { stdio: ['pipe', 'pipe', 'ignore'], env: envAnak() });
     const potongan = [];
     let selesai = false;
     const akhir = (err, nilai) => {
@@ -66,15 +78,20 @@ function jalankanLapis(jpeg, lapis, batasMs) {
 }
 
 // Tidak pernah melempar: lapis gagal -> { teks: '', keyakinan: 0 }.
-function bacaTigaLapis(jpeg) {
+// opsi (untuk tes): sekarang() = jam, jalankan = pengganti jalankanLapis.
+function bacaTigaLapis(jpeg, opsi = {}) {
+  const sekarang = opsi.sekarang || Date.now;
+  const jalankan = opsi.jalankan || jalankanLapis;
+  const masuk = sekarang();
   return antreSerial(async () => {
-    const mulai = Date.now();
+    const mulai = sekarang();
+    if (mulai - masuk > BATAS_ANTRE_MS) return LAPIS.map((_, i) => ({ lapis: i + 1, teks: '', keyakinan: 0 }));
     const hasil = [];
     for (let i = 0; i < LAPIS.length; i++) {
-      const sisa = TIMEOUT_TOTAL_MS - (Date.now() - mulai);
+      const sisa = TIMEOUT_TOTAL_MS - (sekarang() - mulai);
       let r = { teks: '', keyakinan: 0 };
       if (sisa > 0) {
-        try { r = await jalankanLapis(jpeg, LAPIS[i], Math.min(TIMEOUT_LAPIS_MS, sisa)); } catch { /* biarkan kosong */ }
+        try { r = await jalankan(jpeg, LAPIS[i], Math.min(TIMEOUT_LAPIS_MS, sisa)); } catch { /* biarkan kosong */ }
       }
       hasil.push({ lapis: i + 1, teks: r.teks, keyakinan: r.keyakinan });
     }
@@ -82,4 +99,4 @@ function bacaTigaLapis(jpeg) {
   });
 }
 
-module.exports = { bacaTigaLapis, antreSerial, LAPIS };
+module.exports = { bacaTigaLapis, antreSerial, LAPIS, envAnak };

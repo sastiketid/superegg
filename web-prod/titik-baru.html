@@ -9,7 +9,6 @@
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <meta name="theme-color" content="#4F46E5">
     <link rel="stylesheet" href="shared/style.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <style>
       .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 16px; }
       .mode-tabs button { margin: 0; padding: 10px 6px; font-size: 13.5px; border-radius: 10px; background: #F3F4F6; color: var(--text-muted); border: 1.5px solid #E5E7EB; }
@@ -30,8 +29,13 @@
       .jg-lencana { padding: 10px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 700; margin-bottom: 12px; }
       .jg-lencana-ok { background: #ECFDF5; color: #047857; border: 1px solid #6EE7B7; }
       .jg-lencana-cek { background: #FFFBEB; color: #B45309; border: 1px solid #FCD34D; }
-      #jg-peta { height: 220px; border-radius: 12px; border: 1px solid #E5E7EB; margin-bottom: 12px; }
+      #jg-peta { position: relative; z-index: 1; height: 220px; border-radius: 12px; border: 1px solid #E5E7EB; margin-bottom: 12px; }
       #jg-pratinjau { width: 100%; max-height: 180px; object-fit: contain; background: #F3F4F6; border-radius: 12px; margin-bottom: 12px; cursor: zoom-in; }
+      #jg-potongan-img { width: 100%; display: block; background: #F3F4F6; border-radius: 10px; margin-bottom: 12px; }
+      .jg-label-potongan { font-size: 13px; font-weight: 600; color: #374151; margin: 0 0 4px; }
+      #jg-penuh { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; background: #000; overflow: auto; -webkit-overflow-scrolling: touch; }
+      #jg-penuh img { display: block; max-width: none; width: auto; }
+      #jg-penuh-tutup { position: fixed; top: 10px; right: 10px; z-index: 10000; background: rgba(255,255,255,.92); color: #111; border: 0; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 700; }
       #jg-duplikat { background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
       .jg-yakin { display: flex; gap: 10px; align-items: flex-start; background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; }
       .jg-yakin input { width: auto; margin: 3px 0 0; flex-shrink: 0; }
@@ -105,6 +109,8 @@
 
           <div id="jg-langkah-review" class="hidden">
             <img id="jg-pratinjau" alt="Pratinjau foto" onclick="jgBukaFotoPenuh()">
+            <p class="jg-label-potongan">Watermark (cek dengan isian di bawah)</p>
+            <img id="jg-potongan-img" alt="Potongan watermark foto">
             <div id="jg-lencana" class="jg-lencana"></div>
             <div id="jg-duplikat" class="hidden"></div>
             <div class="form-group"><label>Nama Warung:</label><input type="text" id="jg-nama"><span class="jg-info" id="jg-info-nama"></span></div>
@@ -143,6 +149,11 @@
       </div>
     </div>
 
+    <div id="jg-penuh" class="hidden" onclick="jgTutupFotoPenuh()">
+      <button type="button" id="jg-penuh-tutup">Tutup</button>
+      <img id="jg-penuh-img" alt="Foto penuh">
+    </div>
+
     <div class="sticky-bottom hidden" id="jg-bar">
       <div class="sticky-bottom-inner">
         <div class="dual-btn" id="jg-btn-review">
@@ -156,7 +167,6 @@
       </div>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script src="shared/app.js"></script>
     <script src="shared/titik-jogja.js"></script>
     <script>
@@ -179,6 +189,7 @@
       }
 
       function setMode(m) {
+        if (m === 'jogja' && mode === 'jogja') return; // ketuk tab lagi: jangan lompat ke langkah foto
         if ((m === 'jogja') !== (mode === 'jogja')) editFormulir(); // reset sisa layar konfirmasi mode lain
         mode = m;
         document.getElementById('mode-jogja').classList.toggle('is-on', m === 'jogja');

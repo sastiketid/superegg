@@ -19,10 +19,34 @@ let jgSedangBaca = false;
 let jgAktif = false;           // true selama mode Jogja sedang dibuka
 let jgPetaTersedia = true;
 
+let jgLeafletJanji = null;     // Promise muat Leaflet (di-cache; di-reset bila gagal supaya bisa dicoba lagi)
+let jgTokenReview = 0;         // penanda review aktif: hasil muat Leaflet yang basi diabaikan
+const JG_LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+const JG_LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+
 const jgEl = id => document.getElementById('jg-' + id);
+
+// Leaflet dimuat hanya saat mode Jogja dibuka (tidak menahan render halaman / mode lain).
+function jgMuatLeaflet() {
+  if (typeof L !== 'undefined') return Promise.resolve();
+  if (jgLeafletJanji) return jgLeafletJanji;
+  jgLeafletJanji = new Promise((resolve, reject) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = JG_LEAFLET_CSS; css.crossOrigin = '';
+    document.head.appendChild(css);
+    const js = document.createElement('script');
+    js.src = JG_LEAFLET_JS; js.crossOrigin = '';
+    js.onload = () => typeof L !== 'undefined' ? resolve() : reject(new Error('Leaflet tidak tersedia'));
+    js.onerror = () => reject(new Error('Leaflet gagal dimuat'));
+    document.head.appendChild(js);
+  });
+  jgLeafletJanji.catch(() => { jgLeafletJanji = null; });
+  return jgLeafletJanji;
+}
 
 function mulaiModeJogja() {
   jgAktif = true;
+  jgMuatLeaflet().catch(() => {}); // mulai muat di latar belakang
   if (!jgSiap) {
     jgSiap = true;
     const sel = jgEl('pencari');
@@ -41,6 +65,7 @@ function mulaiModeJogja() {
 function tutupModeJogja() {
   jgAktif = false;
   jgEl('bar').classList.add('hidden');
+  jgTutupFotoPenuh();
 }
 
 // Langkah: 'foto' (pilih pencari + foto), 'review' (cek isian + peta), 'konfirmasi' (ringkasan).
@@ -99,6 +124,7 @@ async function jgPilihFile(e) {
     cPotong.getContext('2d').drawImage(img, 0, h - tinggiPotong, w, tinggiPotong, 0, 0, cPotong.width, cPotong.height);
     const potongan = kompresCanvasKeDataUrl(cPotong, 600, 0.92, 0.6);
     jgEl('pratinjau').src = jgFotoBase64;
+    jgEl('potongan-img').src = potongan; // area watermark, untuk dicocokkan dengan isian
     URL.revokeObjectURL(url);
     try {
       const res = await jalankanFetchAPI('bacaWatermarkJogja', { potongan }, 40000);
@@ -121,6 +147,11 @@ async function jgPilihFile(e) {
   jgTampilReview(dibaca);
 }
 
+function jgTanggalId(iso) {
+  const t = new Date(iso);
+  return isNaN(t.getTime()) ? String(iso) : t.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 function jgTampilReview(res) {
   const isian = (res && res.isian) || {};
   const ragu = (res && res.ragu) || [];
@@ -141,6 +172,7 @@ function jgTampilReview(res) {
     info.textContent = '';
     info.className = 'jg-info';
     if (String(el.value).trim() === '') {
+      el.classList.add('isian-cek');
       info.textContent = 'tidak terbaca, isi manual';
       info.className = 'jg-info jg-info-kosong';
     } else if (ragu.includes(kunci)) {
@@ -166,24 +198,42 @@ function jgTampilReview(res) {
     boxDup.appendChild(t);
     dup.forEach(d => {
       const p = document.createElement('div');
-      p.textContent = d.nama + (d.dicatat ? ' (dicatat ' + d.dicatat + ')' : '');
+      p.textContent = d.nama + (d.dicatat ? ' (dicatat ' + jgTanggalId(d.dicatat) + ')' : '');
       boxDup.appendChild(p);
     });
   }
   jgKeLangkah('review');
-  jgPetaTersedia = typeof L !== 'undefined';
-  if (jgPetaTersedia) {
-    try { jgSiapkanPeta(); jgPindahkanPin(false); } catch (e) { jgPetaTersedia = false; }
-  }
-  jgEl('peta').classList.toggle('hidden', !jgPetaTersedia);
-  jgEl('peta-gagal').classList.toggle('hidden', jgPetaTersedia);
+  // Peta menyusul setelah Leaflet termuat; selama itu (atau bila gagal) lokasi wajib dikonfirmasi manual.
+  const token = ++jgTokenReview;
+  jgPetaTersedia = false;
+  jgEl('peta').classList.add('hidden');
+  const info = jgEl('peta-gagal');
+  info.textContent = 'Memuat peta…';
+  info.classList.remove('hidden');
   jgPerbaruiCentang();
+  jgMuatLeaflet().then(() => {
+    if (token !== jgTokenReview || !jgAktif) return;
+    jgSiapkanPeta();
+    jgPetaTersedia = true;
+    jgEl('peta').classList.remove('hidden');
+    info.classList.add('hidden');
+    jgPeta.invalidateSize();
+    jgPindahkanPin(false);
+    jgPerbaruiCentang();
+  }).catch(() => {
+    if (token !== jgTokenReview || !jgAktif) return;
+    jgPetaTersedia = false;
+    jgEl('peta').classList.add('hidden');
+    info.textContent = 'Peta tidak bisa dimuat, cek koordinat manual.';
+    info.classList.remove('hidden');
+    jgPerbaruiCentang();
+  });
 }
 
 function jgSiapkanPeta() {
   if (jgPeta) return;
   jgPeta = L.map('jg-peta').setView(PUSAT_JOGJA, 11);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(jgPeta);
+  L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { attribution: '© Google Maps', maxZoom: 20 }).addTo(jgPeta);
   jgPeta.on('click', ev => {
     jgEl('lat').value = ev.latlng.lat.toFixed(6);
     jgEl('long').value = ev.latlng.lng.toFixed(6);
@@ -275,11 +325,17 @@ function jgKembaliEdit() { jgKeLangkah('review'); }
 
 function jgGantiFoto() { jgKeLangkah('foto'); }
 
+// Foto penuh dalam lapisan layar penuh di halaman (tanpa jendela baru, aman di PWA); gulir untuk melihat detail.
 function jgBukaFotoPenuh() {
-  const src = jgEl('pratinjau').src;
-  if (!src) return;
-  const w = window.open('', '_blank');
-  if (w) { w.document.write('<title>Foto</title><body style="margin:0;background:#000"><img src="' + src + '" style="width:100%">'); w.document.close(); }
+  if (!jgFotoBase64) return;
+  jgEl('penuh-img').src = jgFotoBase64;
+  jgEl('penuh').classList.remove('hidden');
+  jgEl('penuh').scrollTop = 0; jgEl('penuh').scrollLeft = 0;
+}
+
+function jgTutupFotoPenuh() {
+  jgEl('penuh').classList.add('hidden');
+  jgEl('penuh-img').removeAttribute('src');
 }
 
 function jgKirimFinal() {
@@ -302,6 +358,7 @@ function jgBersihkan() {
   ISIAN_JOGJA.concat(['keterangan']).forEach(k => { jgEl(k).value = ''; jgEl(k).classList.remove('isian-cek'); });
   jgEl('yakin').checked = false;
   jgEl('pratinjau').removeAttribute('src');
+  jgEl('potongan-img').removeAttribute('src');
   jgFotoBase64 = ''; jgLatLongManual = false; jgYakinServer = false;
   if (jgPin && jgPeta) { jgPeta.removeLayer(jgPin); jgPin = null; }
   jgKeLangkah('foto');

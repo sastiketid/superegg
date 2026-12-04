@@ -334,7 +334,7 @@ async function jalankanFetchAPI(actionName, payloadData = {}, timeoutMs = 30000)
     return hasil;
   } catch (err) {
     if (err.name === 'AbortError') {
-      const timeoutErr = new Error('Server terlalu lama merespons (lebih dari 30 detik). Cek koneksi internet lalu coba lagi.');
+      const timeoutErr = new Error(`Server terlalu lama merespons (lebih dari ${Math.round(timeoutMs / 1000)} detik). Cek koneksi internet lalu coba lagi.`);
       console.error("API Timeout:", actionName);
       throw timeoutErr;
     }

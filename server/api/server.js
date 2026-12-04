@@ -10,7 +10,7 @@ const path = require('path');
 const { pool, num, hariIniJakarta, parseLatLong, keSnapshot, upsertTokoDariSheet, panggilGas, tx, koordinatValid, teksLatLong, fotoValid } = require('./lib');
 const { bacaTigaLapis } = require('./ocr');
 const { gabungLapis, nilaiLokasi, jarakMeter } = require('./watermark');
-const { validasiTitikJogja } = require('./titik-jogja');
+const { validasiTitikJogja, potonganJpegValid } = require('./titik-jogja');
 
 const API_KEY = process.env.API_KEY || '';
 const SYNC_AKTIF = process.env.SYNC_AKTIF === '1';
@@ -190,7 +190,7 @@ const aksi = {
   async bacaWatermarkJogja(d) {
     const m = /^data:image\/[a-z+]+;base64,(.*)$/s.exec(typeof d.potongan === 'string' ? d.potongan : '');
     const buf = m ? Buffer.from(m[1], 'base64') : null;
-    if (!buf || !buf.length || buf.length > 2 * 1024 * 1024) return { success: false, message: 'Potongan foto tidak valid.' };
+    if (!buf || !buf.length || buf.length > 2 * 1024 * 1024 || !potonganJpegValid(buf)) return { success: false, message: 'Potongan foto tidak valid.' };
 
     let isian = { nama: '', pemilik: '', hp: '', lat: null, long: null, waktuFoto: '', alamat: '', plusCode: '' };
     let ragu = [];
@@ -317,6 +317,8 @@ async function siklusSinkron() {
             folder_foto = coalesce(nullif($3, ''), folder_foto) where id=$1`, [ev.isi.id, hasil.fotoTerakhir || '', hasil.folderFoto || '']);
         } else if (ev.jenis === 'endCustomer' && hasil.foto) {
           await c.query('update end_customer set foto=$2 where id=$1', [ev.isi.id, hasil.foto]);
+        } else if (ev.jenis === 'titikJogja' && hasil.foto) {
+          await c.query('update titik_jogja set foto=$2 where id=$1', [ev.isi.id, hasil.foto]);
         }
       });
     }

@@ -35,4 +35,9 @@ function validasiTitikJogja(d) {
   } };
 }
 
-module.exports = { PENCARI_TITIK, STATUS_LOKASI, validasiTitikJogja };
+// Potongan foto dari klien harus JPEG sungguhan (FF D8 FF) sebelum menyentuh ImageMagick.
+function potonganJpegValid(buf) {
+  return Buffer.isBuffer(buf) && buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+}
+
+module.exports = { PENCARI_TITIK, STATUS_LOKASI, validasiTitikJogja, potonganJpegValid };

@@ -281,3 +281,4 @@ create table if not exists titik_jogja (
 - `statusLokasi` = `'GPS langsung'` (nilai ketiga yang diterima server; hanya di DB).
 
 **2. Sheet TITIK_JOGJA dirampingkan** menjadi 10 kolom A–J: No, Pencari Titik, Waktu Foto, Nama Warung, Pemilik, No WA, Lat Long, Keterangan, Link Foto, ID. Alamat, Status Lokasi, Dicatat **tidak** ditulis ke sheet (tetap disimpan di Postgres `titik_jogja`). Tab TITIK_JOGJA lama (hanya baris UJI) dihapus pengguna; GAS membuatnya ulang dengan judul baru.
+**3. Isian Alamat dihapus dari formulir frontend** (galeri & langsung) — lokasi cukup lat/long + peta. Alamat hasil OCR tetap dikirim diam-diam ke DB (tidak tampil, tidak bisa diedit); foto langsung mengirim alamat kosong.

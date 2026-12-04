@@ -206,16 +206,21 @@ const aksi = {
       console.error('bacaWatermarkJogja:', e.message);
     }
 
-    const { rows } = await pool.query('select nama, latlong, dibuat from titik_jogja');
-    const nm = String(isian.nama || '').trim().toLowerCase();
     const duplikat = [];
-    for (const r of rows) {
-      let sama = nm !== '' && String(r.nama).trim().toLowerCase() === nm;
-      if (!sama && isian.lat !== null && isian.long !== null) {
-        const p = parseLatLong(r.latlong);
-        if (p && jarakMeter(isian.lat, isian.long, p.lat, p.lng) < 30) sama = true;
+    try {
+      const { rows } = await pool.query('select nama, latlong, dibuat from titik_jogja');
+      const nm = String(isian.nama || '').trim().toLowerCase();
+      for (const r of rows) {
+        let sama = nm !== '' && String(r.nama).trim().toLowerCase() === nm;
+        if (!sama && isian.lat !== null && isian.long !== null) {
+          const p = parseLatLong(r.latlong);
+          if (p && jarakMeter(isian.lat, isian.long, p.lat, p.lng) < 30) sama = true;
+        }
+        if (sama) duplikat.push({ nama: r.nama, dicatat: r.dibuat.toISOString() });
       }
-      if (sama) duplikat.push({ nama: r.nama, dicatat: r.dibuat.toISOString() });
+    } catch (e) {
+      console.error('bacaWatermarkJogja duplikat:', e.message);
+      duplikat.length = 0;
     }
     return { success: true, isian, ragu, lokasi, duplikat };
   },

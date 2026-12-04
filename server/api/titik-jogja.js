@@ -15,10 +15,17 @@ function validasiTitikJogja(d) {
   const lng = typeof d.long === 'number' ? d.long : parseFloat(d.long);
   if (!koordinatValid(lat, lng)) return gagal('Lokasi tidak valid.');
   if (!fotoValid(d.fotoBase64)) return gagal('Foto wajib ada.');
+  // Nomor seluler dinormalkan; selain itu (mis. telepon rumah) disimpan apa adanya, bukan dibuang.
+  const hpMentah = String(d.hp || '').trim().replace(/\s+/g, ' ');
+  let hp = normalHp(hpMentah);
+  if (!hp && hpMentah) {
+    if (hpMentah.replace(/\D/g, '').length < 6) return gagal('No WA tidak valid.');
+    hp = hpMentah;
+  }
   return { ok: true, nilai: {
     pencari: d.pencari, nama,
     pemilik: String(d.pemilik || '').trim(),
-    hp: normalHp(String(d.hp || '')),
+    hp,
     lat, long: lng, latlong: teksLatLong(lat, lng),
     waktuFoto: String(d.waktuFoto || '').trim(),
     alamat: String(d.alamat || '').trim(),

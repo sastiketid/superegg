@@ -30,3 +30,13 @@ test('nilai valid', () => {
   assert.strictEqual(r.nilai.nama, 'Warung Bu Tini');
   assert.strictEqual(r.nilai.hp, normalHp('+62 812-3456-789'));
 });
+
+test('validasi_hpRumahDisimpan', () => {
+  const r = validasiTitikJogja({ ...dasar(), hp: ' 0274   123456 ' });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.nilai.hp, '0274 123456');
+});
+test('validasi_hpTerlaluPendek', () => {
+  assert.deepStrictEqual(validasiTitikJogja({ ...dasar(), hp: '123' }), { ok: false, pesan: 'No WA tidak valid.' });
+});
+test('validasi_hpKosong', () => assert.strictEqual(validasiTitikJogja({ ...dasar(), hp: '' }).nilai.hp, ''));

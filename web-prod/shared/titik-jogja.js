@@ -16,10 +16,13 @@ let jgYakinServer = false;     // hasil baca server: lokasi.yakin
 let jgLatLongManual = false;   // lat/long diubah sales (ketik / ketuk peta)
 let jgPerluKonfirmasi = true;
 let jgSedangBaca = false;
+let jgAktif = false;           // true selama mode Jogja sedang dibuka
+let jgPetaTersedia = true;
 
 const jgEl = id => document.getElementById('jg-' + id);
 
 function mulaiModeJogja() {
+  jgAktif = true;
   if (!jgSiap) {
     jgSiap = true;
     const sel = jgEl('pencari');
@@ -28,7 +31,7 @@ function mulaiModeJogja() {
     const tersimpan = localStorage.getItem(KEY_PENCARI_TITIK);
     if (PENCARI_TITIK.includes(tersimpan)) sel.value = tersimpan;
     sel.addEventListener('change', () => localStorage.setItem(KEY_PENCARI_TITIK, sel.value));
-    ['lat', 'long'].forEach(k => jgEl(k).addEventListener('input', () => { jgLatLongManual = true; jgPindahkanPin(true); jgPerbaruiCentang(); }));
+    ['lat', 'long'].forEach(k => jgEl(k).addEventListener('input', () => { jgTandaiManual(); jgPindahkanPin(true); jgPerbaruiCentang(); }));
     ISIAN_JOGJA.forEach(k => jgEl(k).addEventListener('input', () => jgEl(k).classList.remove('isian-cek')));
     jgEl('file').addEventListener('change', jgPilihFile);
   }
@@ -36,6 +39,7 @@ function mulaiModeJogja() {
 }
 
 function tutupModeJogja() {
+  jgAktif = false;
   jgEl('bar').classList.add('hidden');
 }
 
@@ -87,29 +91,33 @@ async function jgPilihFile(e) {
     cFull.getContext('2d').drawImage(img, 0, 0, cFull.width, cFull.height);
     jgFotoBase64 = kompresCanvasKeDataUrl(cFull, 400);
     // Potongan 40% bawah resolusi asli (area watermark) untuk dibaca server
+    // (lebar dikecilkan ke maks 1600 px, tidak pernah diperbesar; JPEG diturunkan sampai < 600 KB, batas bawah 0.6)
     const tinggiPotong = Math.round(h * 0.4);
+    const skalaP = Math.min(1, 1600 / w);
     const cPotong = document.createElement('canvas');
-    cPotong.width = w; cPotong.height = tinggiPotong;
-    cPotong.getContext('2d').drawImage(img, 0, h - tinggiPotong, w, tinggiPotong, 0, 0, w, tinggiPotong);
-    const potongan = cPotong.toDataURL('image/jpeg', 0.92);
+    cPotong.width = Math.round(w * skalaP); cPotong.height = Math.round(tinggiPotong * skalaP);
+    cPotong.getContext('2d').drawImage(img, 0, h - tinggiPotong, w, tinggiPotong, 0, 0, cPotong.width, cPotong.height);
+    const potongan = kompresCanvasKeDataUrl(cPotong, 600, 0.92, 0.6);
     jgEl('pratinjau').src = jgFotoBase64;
     URL.revokeObjectURL(url);
     try {
       const res = await jalankanFetchAPI('bacaWatermarkJogja', { potongan }, 40000);
       if (res && res.success) dibaca = res;
-      else tampilAlert('warning', 'Watermark Gagal Dibaca', (res && res.message) || 'Isi data secara manual.');
+      else if (jgAktif) tampilAlert('warning', 'Watermark Gagal Dibaca', (res && res.message) || 'Isi data secara manual.');
     } catch (err) {
-      tampilAlert('error', 'Koneksi Gagal', (err.message || 'Gagal membaca watermark.') + ' Data bisa diisi manual.');
+      if (jgAktif) tampilAlert('error', 'Koneksi Gagal', (err.message || 'Gagal membaca watermark.') + ' Data bisa diisi manual.');
     }
   } catch (err) {
     jgSedangBaca = false;
     sembunyikanLoadingTombol(btnGaleri);
     jgEl('status').classList.add('hidden');
+    if (!jgAktif) return;
     return tampilAlert('error', 'Foto Bermasalah', err.message || 'Foto tidak bisa diproses.');
   }
   jgSedangBaca = false;
   sembunyikanLoadingTombol(btnGaleri);
   jgEl('status').classList.add('hidden');
+  if (!jgAktif) return; // sales sudah pindah mode saat foto dibaca: buang hasilnya
   jgTampilReview(dibaca);
 }
 
@@ -163,8 +171,12 @@ function jgTampilReview(res) {
     });
   }
   jgKeLangkah('review');
-  jgSiapkanPeta();
-  jgPindahkanPin(false);
+  jgPetaTersedia = typeof L !== 'undefined';
+  if (jgPetaTersedia) {
+    try { jgSiapkanPeta(); jgPindahkanPin(false); } catch (e) { jgPetaTersedia = false; }
+  }
+  jgEl('peta').classList.toggle('hidden', !jgPetaTersedia);
+  jgEl('peta-gagal').classList.toggle('hidden', jgPetaTersedia);
   jgPerbaruiCentang();
 }
 
@@ -175,7 +187,7 @@ function jgSiapkanPeta() {
   jgPeta.on('click', ev => {
     jgEl('lat').value = ev.latlng.lat.toFixed(6);
     jgEl('long').value = ev.latlng.lng.toFixed(6);
-    jgLatLongManual = true;
+    jgTandaiManual();
     jgEl('lat').classList.remove('isian-cek'); jgEl('long').classList.remove('isian-cek');
     jgPindahkanPin(false, true);
     jgPerbaruiCentang();
@@ -205,8 +217,17 @@ function jgPindahkanPin(dariKetik, dariKetukPeta) {
   jgPeta.setView([ll.lat, ll.lng], Math.max(jgPeta.getZoom(), 17));
 }
 
+// Lat/long diubah sales: centang konfirmasi dicabut, lencana jadi kuning.
+function jgTandaiManual() {
+  jgLatLongManual = true;
+  jgEl('yakin').checked = false;
+  const lencana = jgEl('lencana');
+  lencana.className = 'jg-lencana jg-lencana-cek';
+  lencana.textContent = 'Lokasi diubah manual — pastikan titik di peta benar';
+}
+
 function jgPerbaruiCentang() {
-  jgPerluKonfirmasi = !jgYakinServer || jgLatLongManual;
+  jgPerluKonfirmasi = !jgYakinServer || jgLatLongManual || !jgPetaTersedia;
   jgEl('kotak-yakin').classList.toggle('hidden', !jgPerluKonfirmasi);
 }
 

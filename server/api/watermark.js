@@ -10,7 +10,13 @@ const RE_KOORD = new RegExp(
   `([-−–]?)\\s*(${D}{1,2})\\s*[.,]\\s*(${D}{3,7})\\s*[,;.]\\s*(${D}{2,3})\\s*[.,]\\s*(${D}{3,7})`);
 const PC = '[23456789CFGHJMPQRVWX]';
 const RE_PLUS = new RegExp(`(?<![A-Z0-9])${PC}{4}\\+${PC}{2,3}(?![A-Z0-9])`);
-const RE_HP = /(?<!\d)(?:\+\s*62|62|0)[\s-]*8(?:[\s-]?\d){7,11}(?!\d)/;
+const RE_HP = /(?<!\d)(?:\+\s*62|62|0)[\s.-]*8(?:[\s.-]*\d){7,11}(?!\d)/;
+const RE_JUNK_UJUNG = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+
+// Buang tanda baca/derau di awal & akhir (tanda baca di tengah dipertahankan).
+const bersihkan = s => rapikan(s).replace(RE_JUNK_UJUNG, '');
+// Baris berderau: tak punya satu pun deret huruf/angka >= 3 karakter.
+const barisBerisi = b => /[\p{L}\p{N}]{3,}/u.test(b);
 
 const KOSONG = () => ({ nama: '', pemilik: '', hp: '', lat: null, long: null, waktuFoto: '', alamat: '', plusCode: '' });
 
@@ -49,11 +55,11 @@ function uraiBarisPertama(baris) {
   s = rapikan(s.replace(/\)\s*$/, '').replace(/\)\s*$/, ''));
   const k = s.indexOf('(');
   if (k >= 0) {
-    out.nama = rapikan(s.slice(0, k));
-    out.pemilik = rapikan(s.slice(k + 1).replace(/\)/g, ''));
+    out.nama = bersihkan(s.slice(0, k));
+    out.pemilik = bersihkan(s.slice(k + 1).replace(/\)/g, ''));
   } else {
-    out.nama = s;
-    if (out.hp) out.pemilik = s; // pola "nama + nomor": tak bisa dibedakan, diisi sama
+    out.nama = bersihkan(s);
+    if (out.hp) out.pemilik = out.nama; // pola "nama + nomor": tak bisa dibedakan, diisi sama
   }
   return out;
 }
@@ -83,17 +89,16 @@ function uraiLapis(teks) {
   if (iPlus >= 0) {
     const m = baris[iPlus].match(RE_PLUS);
     out.plusCode = m[0];
-    const sisa = (baris[iPlus].slice(0, m.index) + ' ' + baris[iPlus].slice(m.index + m[0].length))
-      .replace(/^[\s,;:.-]+|[\s,;:.-]+$/g, '');
-    out.alamat = rapikan([sisa, ...baris.slice(iPlus + 1)].join(' '));
-  } else if (iKoord >= 0) {
-    out.alamat = rapikan(baris.slice(iKoord + 1).join(' '));
+    // Alamat = sisa baris Plus Code saja (baris sesudahnya biasanya derau).
+    out.alamat = bersihkan(baris[iPlus].slice(0, m.index) + ' ' + baris[iPlus].slice(m.index + m[0].length));
   }
 
   // Baris pertama = semua baris di atas jangkar (waktu, atau koordinat/Plus Code bila waktu tak terbaca).
   const jangkar = [iWaktu, iKoord, iPlus].filter(i => i >= 0);
   if (jangkar.length) {
-    const atas = baris.slice(0, Math.min(...jangkar)).join(' ');
+    const semua = baris.slice(0, Math.min(...jangkar));
+    const berisi = semua.filter(barisBerisi);
+    const atas = (berisi.length ? berisi : semua).join(' ');
     Object.assign(out, uraiBarisPertama(atas));
   }
   return out;

@@ -151,3 +151,34 @@ test('jarak_plusCodeContoh', () => {
   const d = jarakMeter(a.latitudeCenter, a.longitudeCenter, -7.85393, 110.32935);
   assert.ok(d > 0 && d < 30, 'jarak ' + d);
 });
+
+// ---- Derau OCR nyata (fixture dari spike Tesseract; sintetis, bukan data sungguhan) ----
+const fs = require('node:fs');
+const path = require('node:path');
+const baca = n => fs.readFileSync(path.join(__dirname, 'fixtures', `lapis-${n}.txt`), 'utf8');
+const SEMESTINYA = {
+  nama: 'Warung Contoh', pemilik: 'Bu Rina', hp: '081234567890',
+  lat: -7.85393, long: 110.32935, waktuFoto: '02.12.2026 16:56',
+  alamat: 'Area Sawah, Kec. Sewon, 55186', plusCode: '48WH+CQG',
+};
+
+test('urai_fixtureLapis1', () => {
+  const r = uraiLapis(baca(1));
+  assert.equal(r.lat, null);
+  assert.equal(r.long, null);
+});
+
+test('urai_fixtureLapis2', () => {
+  assert.deepEqual(uraiLapis(baca(2)), SEMESTINYA);
+});
+
+test('urai_fixtureLapis3', () => {
+  assert.deepEqual(uraiLapis(baca(3)), SEMESTINYA);
+});
+
+test('gabung_fixtureSpike', () => {
+  const g = gabungLapis([lapis(1, baca(1), 33.1), lapis(2, baca(2), 64.5), lapis(3, baca(3), 61.4)]);
+  assert.deepEqual(g.isian, SEMESTINYA);
+  for (const f of ['nama', 'pemilik', 'hp', 'alamat', 'lat', 'long']) assert.ok(!g.ragu.includes(f), f);
+  assert.equal(nilaiLokasi(g.isian, g.setujuKoordinat).yakin, true);
+});

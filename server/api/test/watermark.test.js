@@ -1,7 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { uraiLapis, normalHp } = require('../watermark');
+const { OpenLocationCode } = require('open-location-code');
+const { uraiLapis, normalHp, gabungLapis, nilaiLokasi, jarakMeter } = require('../watermark');
 
 // Watermark sintetis (BUKAN data sungguhan).
 const CONTOH = [
@@ -74,4 +75,79 @@ test('urai_kosong', () => {
   const kosong = { nama: '', pemilik: '', hp: '', lat: null, long: null, waktuFoto: '', alamat: '', plusCode: '' };
   assert.deepEqual(uraiLapis(''), kosong);
   assert.deepEqual(uraiLapis('asdf qwer\nzxcv lorem ipsum'), kosong);
+});
+
+// ---- Gabung 3 lapis + penilaian lokasi ----
+const lapis = (n, teks, keyakinan = 80) => ({ lapis: n, teks, keyakinan });
+
+test('gabung_mayoritas', () => {
+  const g = gabungLapis([
+    lapis(1, CONTOH),
+    lapis(2, CONTOH),
+    lapis(3, CONTOH.replace('-7.85393', '-7.85398')),
+  ]);
+  assert.equal(g.isian.lat, -7.85393);
+  assert.equal(g.isian.long, 110.32935);
+  assert.equal(g.setujuKoordinat, 2);
+  assert.ok(!g.ragu.includes('lat'));
+  assert.ok(!g.ragu.includes('long'));
+});
+
+test('gabung_semuaBeda', () => {
+  const g = gabungLapis([
+    lapis(1, dgn('Warung A', '-7.85393, 110.32935'), 60),
+    lapis(2, dgn('Warung A', '-7.85111, 110.32222'), 90),
+    lapis(3, dgn('Warung A', '-7.85777, 110.32999'), 70),
+  ]);
+  assert.equal(g.isian.lat, -7.85111);
+  assert.equal(g.isian.long, 110.32222);
+  assert.ok(g.ragu.includes('lat') && g.ragu.includes('long'));
+  assert.equal(g.setujuKoordinat, 1);
+});
+
+test('gabung_polaNamaSamaDenganPemilik', () => {
+  const t = dgn('Bu Sri 0813-1111-2222');
+  const g = gabungLapis([lapis(1, t), lapis(2, t), lapis(3, t)]);
+  assert.equal(g.isian.nama, 'Bu Sri');
+  assert.ok(g.ragu.includes('nama') && g.ragu.includes('pemilik'));
+});
+
+test('gabung_semuaKosong', () => {
+  const g = gabungLapis([lapis(1, '', 0), lapis(2, '', 0), lapis(3, '', 0)]);
+  assert.equal(g.isian.nama, '');
+  assert.equal(g.isian.lat, null);
+  assert.equal(g.setujuKoordinat, 0);
+  assert.deepEqual(g.ragu, []);
+  assert.deepEqual(nilaiLokasi(g.isian, g.setujuKoordinat), { yakin: false, alasan: 'tidak terbaca' });
+});
+
+const isianLok = (lat, long, plusCode) => ({ lat, long, plusCode });
+
+test('lokasi_terverifikasi', () => {
+  assert.equal(nilaiLokasi(isianLok(-7.85393, 110.32935, '48WH+CQG'), 2).yakin, true);
+});
+
+test('lokasi_plusCodeTidakCocok', () => {
+  assert.deepEqual(nilaiLokasi(isianLok(-7.85393, 110.32985, '48WH+CQG'), 2),
+    { yakin: false, alasan: 'kode lokasi tidak cocok' });
+});
+
+test('lokasi_tanpaPlusCode', () => {
+  assert.equal(nilaiLokasi(isianLok(-7.85393, 110.32935, ''), 2).alasan, 'kode lokasi tidak terbaca');
+});
+
+test('lokasi_satuLapis', () => {
+  assert.equal(nilaiLokasi(isianLok(-7.85393, 110.32935, '48WH+CQG'), 1).alasan,
+    'hanya 1 dari 3 pembacaan sama');
+});
+
+test('lokasi_minusHilangRagu', () => {
+  assert.equal(nilaiLokasi(isianLok(7.85393, 110.32935, '48WH+CQG'), 3).alasan, 'di luar wilayah DIY');
+});
+
+test('jarak_plusCodeContoh', () => {
+  const olc = new OpenLocationCode();
+  const a = olc.decode(olc.recoverNearest('48WH+CQG', -7.85393, 110.32935));
+  const d = jarakMeter(a.latitudeCenter, a.longitudeCenter, -7.85393, 110.32935);
+  assert.ok(d > 0 && d < 30, 'jarak ' + d);
 });

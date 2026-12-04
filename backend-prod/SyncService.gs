@@ -158,9 +158,9 @@ function syncDariDbInternal(data) {
     }
     const dicatat = isi.dicatat ? new Date(isi.dicatat) : null;
     const row = tulisBarisById(sheet, COL_JOGJA_ID, isi.id, COL_JOGJA_PENCARI, [
-      isi.pencari || "", isi.waktuFoto || "", isi.nama || "", isi.pemilik || "", isi.hp || "",
-      isi.latlong || "", isi.alamat || "", isi.keterangan || "", isi.statusLokasi || "",
-      foto, (dicatat && !isNaN(dicatat.getTime())) ? dicatat : ""
+      teksSheetJogja(isi.pencari), teksSheetJogja(isi.waktuFoto), teksSheetJogja(isi.nama), teksSheetJogja(isi.pemilik),
+      teksSheetJogja(isi.hp), teksSheetJogja(isi.latlong), teksSheetJogja(isi.alamat), teksSheetJogja(isi.keterangan),
+      teksSheetJogja(isi.statusLokasi), foto, (dicatat && !isNaN(dicatat.getTime())) ? dicatat : ""
     ], [COL_JOGJA_PENCARI, COL_JOGJA_WAKTU_FOTO, COL_JOGJA_NAMA, COL_JOGJA_PEMILIK, COL_JOGJA_HP,
         COL_JOGJA_LATLONG, COL_JOGJA_ALAMAT, COL_JOGJA_KETERANGAN, COL_JOGJA_STATUS]);
     if (!sheet.getRange(row, COL_JOGJA_NO).getValue()) sheet.getRange(row, COL_JOGJA_NO).setValue(row - 1);
@@ -168,6 +168,13 @@ function syncDariDbInternal(data) {
   }
 
   return { success: false, message: "Jenis sinkron tidak dikenal: " + data.jenis };
+}
+
+// Format teks '@' TIDAK mencegah setValues membaca "=..." sebagai rumus (terbukti: #ERROR! di sheet).
+// Apostrof di depan = teks literal (apostrofnya tidak tampil di sel).
+function teksSheetJogja(v) {
+  const s = String(v || "");
+  return s.charAt(0) === "=" ? "'" + s : s;
 }
 
 // Sheet TITIK_JOGJA dibuat otomatis (judul tebal + baris 1 dibekukan) saat titik pertama masuk.

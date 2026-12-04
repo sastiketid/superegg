@@ -161,7 +161,8 @@ function syncDariDbInternal(data) {
       isi.pencari || "", isi.waktuFoto || "", isi.nama || "", isi.pemilik || "", isi.hp || "",
       isi.latlong || "", isi.alamat || "", isi.keterangan || "", isi.statusLokasi || "",
       foto, (dicatat && !isNaN(dicatat.getTime())) ? dicatat : ""
-    ], [COL_JOGJA_HP, COL_JOGJA_LATLONG]);
+    ], [COL_JOGJA_PENCARI, COL_JOGJA_WAKTU_FOTO, COL_JOGJA_NAMA, COL_JOGJA_PEMILIK, COL_JOGJA_HP,
+        COL_JOGJA_LATLONG, COL_JOGJA_ALAMAT, COL_JOGJA_KETERANGAN, COL_JOGJA_STATUS]);
     if (!sheet.getRange(row, COL_JOGJA_NO).getValue()) sheet.getRange(row, COL_JOGJA_NO).setValue(row - 1);
     return { success: true, foto: foto };
   }

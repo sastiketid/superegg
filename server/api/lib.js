@@ -106,4 +106,8 @@ async function tx(fn) {
   }
 }
 
-module.exports = { pool, num, hariIniJakarta, parseLatLong, keSnapshot, upsertTokoDariSheet, panggilGas, tx };
+const fotoValid = f => typeof f === 'string' && /^data:image\/[a-z+]+;base64,/.test(f);
+const koordinatValid = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+const teksLatLong = (lat, lng) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+module.exports = { koordinatValid, teksLatLong, fotoValid, pool, num, hariIniJakarta, parseLatLong, keSnapshot, upsertTokoDariSheet, panggilGas, tx };

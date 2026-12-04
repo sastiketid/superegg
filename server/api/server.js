@@ -7,16 +7,16 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { pool, num, hariIniJakarta, parseLatLong, keSnapshot, upsertTokoDariSheet, panggilGas, tx } = require('./lib');
+const { pool, num, hariIniJakarta, parseLatLong, keSnapshot, upsertTokoDariSheet, panggilGas, tx, koordinatValid, teksLatLong, fotoValid } = require('./lib');
+const { bacaTigaLapis } = require('./ocr');
+const { gabungLapis, nilaiLokasi, jarakMeter } = require('./watermark');
+const { validasiTitikJogja } = require('./titik-jogja');
 
 const API_KEY = process.env.API_KEY || '';
 const SYNC_AKTIF = process.env.SYNC_AKTIF === '1';
 const MAKS_BODY = 15 * 1024 * 1024;
 const byNama = (a, b) => a.nama.localeCompare(b.nama);
 const safeTs = ts => String(ts || '').replace(/[\/:]/g, '-');
-const fotoValid = f => typeof f === 'string' && /^data:image\/[a-z+]+;base64,/.test(f);
-const koordinatValid = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
-const teksLatLong = (lat, lng) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 
 async function antre(c, jenis, isi, foto = null, namaFile = null) {
   await c.query('insert into outbox (jenis, isi, foto, nama_file) values ($1, $2, $3, $4)', [jenis, isi, foto, namaFile]);
@@ -183,6 +183,56 @@ const aksi = {
         [crypto.randomUUID(), nama, String(d.namaSales || ''), String(d.hp || ''), num(d.jumlahBeli)]);
       await antre(c, 'endCustomer', { id: e.id, nama: e.nama, sales: e.sales, hp: e.hp, jumlah: e.jumlah, foto: '' }, foto, `${safeTs(d.timestamp)} - ${nama}.jpg`);
       return { success: true, message: `${nama} berhasil disimpan.` };
+    });
+  },
+
+  // Buka Titik Jogja: baca watermark dari potongan foto (tidak menulis DB).
+  async bacaWatermarkJogja(d) {
+    const m = /^data:image\/[a-z+]+;base64,(.*)$/s.exec(typeof d.potongan === 'string' ? d.potongan : '');
+    const buf = m ? Buffer.from(m[1], 'base64') : null;
+    if (!buf || !buf.length || buf.length > 2 * 1024 * 1024) return { success: false, message: 'Potongan foto tidak valid.' };
+
+    let isian = { nama: '', pemilik: '', hp: '', lat: null, long: null, waktuFoto: '', alamat: '', plusCode: '' };
+    let ragu = [];
+    let lokasi = { yakin: false, alasan: 'tidak terbaca' };
+    try {
+      const g = gabungLapis(await bacaTigaLapis(buf));
+      const lat = g.isian.lat === null || g.isian.lat === undefined || g.isian.lat === '' ? null : Number(g.isian.lat);
+      const long = g.isian.long === null || g.isian.long === undefined || g.isian.long === '' ? null : Number(g.isian.long);
+      isian = { ...isian, ...g.isian, lat: Number.isFinite(lat) ? lat : null, long: Number.isFinite(long) ? long : null };
+      ragu = g.ragu || [];
+      lokasi = nilaiLokasi(isian, g.setujuKoordinat);
+    } catch (e) {
+      console.error('bacaWatermarkJogja:', e.message);
+    }
+
+    const { rows } = await pool.query('select nama, latlong, dibuat from titik_jogja');
+    const nm = String(isian.nama || '').trim().toLowerCase();
+    const duplikat = [];
+    for (const r of rows) {
+      let sama = nm !== '' && String(r.nama).trim().toLowerCase() === nm;
+      if (!sama && isian.lat !== null && isian.long !== null) {
+        const p = parseLatLong(r.latlong);
+        if (p && jarakMeter(isian.lat, isian.long, p.lat, p.lng) < 30) sama = true;
+      }
+      if (sama) duplikat.push({ nama: r.nama, dicatat: r.dibuat.toISOString() });
+    }
+    return { success: true, isian, ragu, lokasi, duplikat };
+  },
+
+  async submitTitikJogja(d) {
+    const v = validasiTitikJogja(d);
+    if (!v.ok) return { success: false, message: v.pesan };
+    const n = v.nilai;
+    const id = crypto.randomUUID();
+    return tx(async c => {
+      const { rows: [r] } = await c.query(`insert into titik_jogja (id, nama, pemilik, hp, latlong, alamat, waktu_foto, keterangan, pencari, status_lokasi)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning dibuat`,
+      [id, n.nama, n.pemilik, n.hp, n.latlong, n.alamat, n.waktuFoto, n.keterangan, n.pencari, n.statusLokasi]);
+      await antre(c, 'titikJogja', { id, pencari: n.pencari, waktuFoto: n.waktuFoto, nama: n.nama, pemilik: n.pemilik, hp: n.hp,
+        latlong: n.latlong, alamat: n.alamat, keterangan: n.keterangan, statusLokasi: n.statusLokasi, dicatat: r.dibuat.toISOString() },
+      n.fotoBase64, `${safeTs(n.waktuFoto)} - ${n.nama}.jpg`);
+      return { success: true, message: `${n.nama} berhasil dicatat.`, id };
     });
   },
 

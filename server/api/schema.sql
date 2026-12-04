@@ -59,7 +59,7 @@ create table if not exists hutang (
 -- Antrian perubahan yang harus dicerminkan ke spreadsheet lewat GAS (diproses berurutan).
 create table if not exists outbox (
   id         bigserial primary key,
-  jenis      text not null,          -- toko | tokoStop | endCustomer | hutang
+  jenis      text not null,          -- toko | tokoStop | endCustomer | hutang | titikJogja
   isi        jsonb not null,         -- snapshot baris penuh, jadi aman dikirim ulang
   foto       text,                   -- base64, dikosongkan setelah terkirim
   nama_file  text,
@@ -71,3 +71,19 @@ create table if not exists outbox (
   selesai    timestamptz
 );
 create index if not exists outbox_pending on outbox (id) where selesai is null and not gagal;
+
+-- Buka Titik Jogja: titik warung yang dicatat dari foto watermark.
+create table if not exists titik_jogja (
+  id            text primary key,
+  nama          text not null,
+  pemilik       text not null default '',
+  hp            text not null default '',
+  latlong       text not null,
+  alamat        text not null default '',
+  waktu_foto    text not null default '',   -- teks dari watermark, apa adanya setelah dicek sales
+  keterangan    text not null default '',
+  pencari       text not null default '',   -- orang yang mencari titik (Guntur / Sakha)
+  status_lokasi text not null default '',
+  foto          text not null default '',   -- URL Drive, diisi balik setelah sinkron bila mudah; boleh kosong
+  dibuat        timestamptz not null default now()
+);

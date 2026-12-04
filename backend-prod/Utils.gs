@@ -11,6 +11,28 @@ function cariBarisById(sheet, kolomId, id) {
   return match ? match.getRow() : -1;
 }
 
+// Baris terakhir yang benar-benar berisi di salah satu kolom (1 = hanya header).
+function barisIsiTerakhir(sheet, kolom) {
+  const last = sheet.getLastRow();
+  let maks = 1;
+  kolom.forEach(k => {
+    if (last < 2) return;
+    const v = sheet.getRange(1, k, last, 1).getValues();
+    for (let i = v.length - 1; i > 0; i--) if (String(v[i][0]).trim() !== "") { maks = Math.max(maks, i + 1); break; }
+  });
+  return maks;
+}
+
+// Baris baru ikut format & validasi data baris contoh (warna, border, format angka/tanggal, dropdown).
+// Baris 1 = header, tidak dijadikan contoh.
+function samakanFormatBaris(sheet, dari, ke) {
+  if (dari < 2 || dari === ke) return;
+  const lebar = sheet.getLastColumn();
+  const asal = sheet.getRange(dari, 1, 1, lebar), tujuan = sheet.getRange(ke, 1, 1, lebar);
+  asal.copyTo(tujuan, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  asal.copyTo(tujuan, SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+}
+
 function buatIdBaru() {
   // Utilities.getUuid() sudah bawaan GAS, tidak perlu bikin generator sendiri.
   return Utilities.getUuid();

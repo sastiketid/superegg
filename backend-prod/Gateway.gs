@@ -7,7 +7,7 @@ function doPost(e) {
     const payload = requestData.data;
 
     let result;
-    const aksiSinkron = ['syncDariDb', 'ambilEditSheet', 'ackEditSheet', 'eksporSemua'].includes(action);
+    const aksiSinkron = ['syncDariDb', 'ambilEditSheet', 'ackEditSheet', 'eksporSemua', 'rapikanMaster'].includes(action);
 
     if (!aksiSinkron && !AKSI_LANGSUNG_AKTIF) {
       // Aksi aplikasi lama ditutup: semua baca/tulis sekarang lewat API VPS (lihat Config.gs).
@@ -29,6 +29,7 @@ function doPost(e) {
       if (action === 'syncDariDb') result = syncDariDbInternal(payload);
       else if (action === 'ambilEditSheet') result = ambilEditSheetInternal();
       else if (action === 'ackEditSheet') result = ackEditSheetInternal(payload);
+      else if (action === 'rapikanMaster') result = rapikanMasterInternal(payload);
       else result = eksporSemuaInternal();
     } else if (action === 'getHutang') {
       result = getHutangInternal();

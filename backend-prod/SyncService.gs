@@ -61,7 +61,9 @@ function tokoKeBarisMaster(t) {
 function tulisBarisById(sheet, kolomId, id, kolomAwal, nilai, kolomTeks) {
   let row = cariBarisById(sheet, kolomId, id);
   if (row === -1) {
-    row = sheet.getLastRow() + 1;
+    // Bukan getLastRow(): sel kosong berformat/berumus jauh di bawah (mis. baris 800) ikut terhitung.
+    row = barisIsiTerakhir(sheet, [kolomId, kolomAwal]) + 1;
+    samakanFormatBaris(sheet, row - 1, row);
     sheet.getRange(row, kolomId).setValue(id);
   }
   (kolomTeks || []).forEach(k => sheet.getRange(row, k).setNumberFormat('@'));
@@ -313,4 +315,62 @@ function eksporSemuaInternal() {
   if (q.getLastRow() > 0) q.getRange(1, 1, q.getLastRow(), 1).deleteCells(SpreadsheetApp.Dimension.ROWS);
 
   return { success: true, data: { master: master, stop: stop, endCustomer: endCustomer, hutang: hutang } };
+}
+
+// Sekali pakai (aksi rapikanMaster): naikkan baris toko di MASTER_WARUNG yang tertulis di bawah celah
+// kosong, supaya urut tanpa celah. Kolom A (rumus No) tidak disentuh. cekSaja = hanya laporan.
+function rapikanMasterInternal(data) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_MASTER);
+  // lihatFormat: [baris...] -> laporan format (hanya baca) untuk diagnosa.
+  if (data.lihatFormat) {
+    const lebar = sheet.getLastColumn(), hasil = {};
+    data.lihatFormat.map(Number).filter(r => r >= 1 && r <= sheet.getMaxRows()).slice(0, 10).forEach(r => {
+      const g = sheet.getRange(r, 1, 1, lebar);
+      hasil[r] = { h: g.getHorizontalAlignments()[0].join(','), v: g.getVerticalAlignments()[0].join(','),
+        b: g.getFontWeights()[0].join(','), i: g.getFontStyles()[0].join(','), wrap: g.getWraps()[0].join(','),
+        tinggi: sheet.getRowHeight(r),
+        jenis: g.getValues()[0].map(v => v instanceof Date ? 'tgl' : typeof v === 'number' ? 'angka' : v === '' ? '-' : 'teks').join(','),
+        tampil: g.getDisplayValues()[0].map(v => v.length).join(','),
+        rich: g.getRichTextValues()[0].map(x => !x ? '' : x.getRuns().map(u => (u.getTextStyle().isBold() ? 'B' : '') + (u.getTextStyle().isItalic() ? 'I' : '')).join('|')).join(','),
+        font: g.getFontFamilies()[0].join(',') + ' / ' + g.getFontSizes()[0].join(',') + ' / ' + g.getFontColors()[0].join(','),
+        angka: g.getNumberFormats()[0].join(',') };
+    });
+    const t = sheet.getTables ? sheet.getTables().length : 'n/a';
+    const aturan = sheet.getConditionalFormatRules().map(a => {
+      const b = a.getBooleanCondition();
+      return { range: a.getRanges().map(x => x.getA1Notation()).join(' '),
+        kondisi: b ? b.getCriteriaType() + ' ' + JSON.stringify(b.getCriteriaValues()) : 'gradient',
+        bold: b ? b.getBold() : null, italic: b ? b.getItalic() : null, warna: b ? b.getBackground() : null };
+    });
+    return { success: true, format: hasil, condFormat: aturan, banding: sheet.getBandings().length, tabel: t };
+  }
+  // formatUlang: [dari, awal, akhir] -> salin format baris `dari` ke baris awal..akhir saja.
+  if (data.formatUlang) {
+    const [dari, awal, akhir] = data.formatUlang.map(Number);
+    if (!(dari >= 2 && awal >= 2 && akhir >= awal && akhir - awal < 1000)) return { success: false, message: "formatUlang tidak valid." };
+    for (let r = awal; r <= akhir; r++) samakanFormatBaris(sheet, dari, r);
+    return { success: true, formatDisalin: akhir - awal + 1 };
+  }
+  const last = sheet.getLastRow(), lebar = sheet.getLastColumn() - 1;
+  if (last < 2) return { success: true, dipindah: [] };
+  const nama = sheet.getRange(2, COL_MASTER_NAMA, last - 1, 1).getValues();
+  const dipindah = [];
+  let tujuan = 2;
+  for (let i = 0; i < nama.length; i++) {
+    const row = i + 2;
+    if (String(nama[i][0] || "").trim() === "") continue;
+    if (row !== tujuan) {
+      const isiTujuan = sheet.getRange(tujuan, 2, 1, lebar).getValues()[0].filter(v => String(v).trim() !== "");
+      if (isiTujuan.length) return { success: false, message: "Baris " + tujuan + " tidak kosong, batal (tidak ada yang ditimpa).", dipindah: dipindah };
+      dipindah.push(row + "->" + tujuan);
+      if (!data.cekSaja) {
+        const asal = sheet.getRange(row, 2, 1, lebar);
+        asal.copyTo(sheet.getRange(tujuan, 2, 1, lebar));
+        asal.clearContent();
+        samakanFormatBaris(sheet, tujuan - 1, tujuan);
+      }
+    }
+    tujuan++;
+  }
+  return { success: true, barisTerakhirSheet: last, jumlahToko: tujuan - 2, dipindah: dipindah };
 }

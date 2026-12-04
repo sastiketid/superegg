@@ -4,9 +4,9 @@
 const PENCARI_TITIK = ['Guntur', 'Sakha'];
 const KEY_PENCARI_TITIK = 'superEggoV2_pencariTitik';
 const PUSAT_JOGJA = [-7.80, 110.37];
-const ISIAN_JOGJA = ['nama', 'pemilik', 'hp', 'lat', 'long', 'waktu', 'alamat'];
+const ISIAN_JOGJA = ['nama', 'pemilik', 'hp', 'lat', 'long', 'waktu'];
 // nama field dari server (ragu[]) -> id isian
-const JG_ID_RAGU = { nama: 'nama', pemilik: 'pemilik', hp: 'hp', lat: 'lat', long: 'long', waktuFoto: 'waktu', alamat: 'alamat' };
+const JG_ID_RAGU = { nama: 'nama', pemilik: 'pemilik', hp: 'hp', lat: 'lat', long: 'long', waktuFoto: 'waktu' };
 
 let jgSiap = false;
 let jgPeta = null;
@@ -16,6 +16,7 @@ let jgYakinServer = false;     // hasil baca server: lokasi.yakin
 let jgLatLongManual = false;   // lat/long diubah sales (ketik / ketuk peta)
 let jgPerluKonfirmasi = true;
 let jgSedangBaca = false;
+let jgAlamatOcr = '';          // alamat hasil OCR galeri: tidak tampil/tidak bisa diedit, dikirim diam-diam
 let jgAktif = false;           // true selama mode Jogja sedang dibuka
 let jgPetaTersedia = true;
 
@@ -57,22 +58,28 @@ function mulaiModeJogja() {
     ['lat', 'long'].forEach(k => jgEl(k).addEventListener('input', () => { jgTandaiManual(); jgPindahkanPin(true); jgPerbaruiCentang(); }));
     ISIAN_JOGJA.forEach(k => jgEl(k).addEventListener('input', () => jgEl(k).classList.remove('isian-cek')));
     jgEl('file').addEventListener('change', jgPilihFile);
+    jgEl('kamera').addEventListener('change', jgLangsungFile);
   }
   jgKeLangkah('foto');
 }
 
 function tutupModeJogja() {
   jgAktif = false;
+  jgLangsungSedangGps = false;
   jgEl('bar').classList.add('hidden');
   jgTutupFotoPenuh();
 }
 
-// Langkah: 'foto' (pilih pencari + foto), 'review' (cek isian + peta), 'konfirmasi' (ringkasan).
+// Langkah: 'foto' (pilih pencari + foto), 'review' (cek isian + peta), 'konfirmasi' (ringkasan),
+// 'langsung' (formulir foto langsung), 'langsung-konfirmasi' (watermark + ringkasan foto langsung).
 function jgKeLangkah(langkah) {
+  jgEl('langkah-langsung').classList.toggle('hidden', langkah !== 'langsung');
+  jgEl('langkah-langsung-konfirmasi').classList.toggle('hidden', langkah !== 'langsung-konfirmasi');
+  jgEl('btn-l-group').classList.toggle('hidden', langkah !== 'langsung-konfirmasi');
   jgEl('langkah-foto').classList.toggle('hidden', langkah !== 'foto');
   jgEl('langkah-review').classList.toggle('hidden', langkah !== 'review');
   jgEl('langkah-konfirmasi').classList.toggle('hidden', langkah !== 'konfirmasi');
-  jgEl('bar').classList.toggle('hidden', langkah === 'foto');
+  jgEl('bar').classList.toggle('hidden', langkah === 'foto' || langkah === 'langsung');
   jgEl('btn-review').classList.toggle('hidden', langkah !== 'review');
   jgEl('btn-konfirmasi-group').classList.toggle('hidden', langkah !== 'konfirmasi');
   if (langkah === 'review') setTimeout(() => { if (jgPeta) jgPeta.invalidateSize(); }, 50);
@@ -156,7 +163,7 @@ function jgTampilReview(res) {
   const ragu = (res && res.ragu) || [];
   const lokasi = (res && res.lokasi) || { yakin: false, alasan: 'Watermark tidak terbaca' };
   const nilai = {
-    nama: isian.nama, pemilik: isian.pemilik, hp: isian.hp, waktu: isian.waktuFoto, alamat: isian.alamat,
+    nama: isian.nama, pemilik: isian.pemilik, hp: isian.hp, waktu: isian.waktuFoto,
     lat: isian.lat, long: isian.long
   };
   ISIAN_JOGJA.forEach(k => {
@@ -164,6 +171,7 @@ function jgTampilReview(res) {
     el.value = nilai[k] === null || nilai[k] === undefined ? '' : nilai[k];
     el.classList.remove('isian-cek');
   });
+  jgAlamatOcr = isian.alamat === null || isian.alamat === undefined ? '' : String(isian.alamat).trim();
   jgEl('keterangan').value = '';
   Object.keys(JG_ID_RAGU).forEach(kunci => {
     const k = JG_ID_RAGU[kunci];
@@ -290,7 +298,7 @@ function jgAmbilData() {
     lat: ll ? ll.lat : null,
     long: ll ? ll.lng : null,
     waktuFoto: jgEl('waktu').value.trim(),
-    alamat: jgEl('alamat').value.trim(),
+    alamat: jgAlamatOcr,
     keterangan: jgEl('keterangan').value.trim(),
     statusLokasi: jgPerluKonfirmasi ? 'Dicek manual' : 'Terverifikasi',
     fotoBase64: jgFotoBase64
@@ -307,7 +315,7 @@ function jgPeriksa() {
   const baris = [
     ['Pencari', d.pencari], ['Nama Warung', d.nama], ['Pemilik', d.pemilik || '-'], ['No HP', d.hp || '-'],
     ['Lat/Long', d.lat.toFixed(6) + ', ' + d.long.toFixed(6)], ['Waktu Foto', d.waktuFoto || '-'],
-    ['Alamat', d.alamat || '-'], ['Keterangan', d.keterangan || '-'], ['Status Lokasi', d.statusLokasi]
+    ['Keterangan', d.keterangan || '-'], ['Status Lokasi', d.statusLokasi]
   ];
   const box = jgEl('ringkasan');
   box.innerHTML = '';
@@ -358,7 +366,156 @@ function jgBersihkan() {
   jgEl('yakin').checked = false;
   jgEl('pratinjau').removeAttribute('src');
   jgEl('potongan-img').removeAttribute('src');
+  jgAlamatOcr = '';
   jgFotoBase64 = ''; jgLatLongManual = false; jgYakinServer = false;
   if (jgPin && jgPeta) { jgPeta.removeLayer(jgPin); jgPin = null; }
   jgKeLangkah('foto');
+}
+
+
+// ---------- Ambil Foto Langsung: formulir -> GPS -> kamera -> watermark -> konfirmasi -> kirim ----------
+let jgLangsungImg = null;       // foto kamera terakhir (Image)
+let jgLangsungData = null;      // data yang dicetak ke watermark & dikirim: { nama, pemilik, hp, keterangan, lat, long, waktu }
+let jgLangsungSedangGps = false;
+let jgLangsungSedangFoto = false;
+
+function jgBukaLangsung() {
+  if (!jgEl('pencari-val').value) return tampilAlert('warning', 'Pilih Pencari', 'Pilih nama pencari titik dulu sebelum mengambil foto.');
+  jgKeLangkah('langsung');
+}
+
+function jgLangsungAmbilFoto() {
+  if (jgLangsungSedangGps) return;
+  const nama = jgEl('l-nama').value.trim();
+  if (!nama) return tampilAlert('warning', 'Nama Kosong', 'Isi nama warung dulu.');
+  if (!jgEl('pencari-val').value) return tampilAlert('warning', 'Pilih Pencari', 'Pilih nama pencari titik dulu.');
+  const btn = jgEl('l-ambil');
+  tampilLoadingTombol(btn);
+  jgLangsungSedangGps = true;
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      function(position) {
+        sembunyikanLoadingTombol(btn);
+        if (!jgLangsungSedangGps || !jgAktif) return; // sales sudah pindah mode: jangan buka kamera
+        jgLangsungSedangGps = false;
+        jgLangsungData = { lat: position.coords.latitude, long: position.coords.longitude };
+        jgEl('kamera').value = '';
+        jgEl('kamera').click();
+      },
+      function(error) {
+        sembunyikanLoadingTombol(btn);
+        jgLangsungSedangGps = false;
+        if (!jgAktif) return;
+        tampilAlert('warning', 'GPS Ditolak', 'Pastikan Izin Lokasi aktif.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  } else {
+    sembunyikanLoadingTombol(btn);
+    jgLangsungSedangGps = false;
+    tampilAlert('error', 'Tidak Mendukung', 'Browser Anda tidak mendukung GPS.');
+  }
+}
+
+// Ulangi foto dari layar konfirmasi: GPS dari pengambilan sebelumnya dipakai lagi, foto & waktu diganti.
+function jgLangsungUlangiFoto() {
+  jgEl('kamera').value = '';
+  jgEl('kamera').click();
+}
+
+async function jgLangsungFile(e) {
+  const file = e.target.files[0];
+  if (!file || jgLangsungSedangFoto) return; // kamera dibatalkan: tetap di layar sekarang
+  jgLangsungSedangFoto = true;
+  try {
+    const { img, url } = await jgMuatGambar(file);
+    URL.revokeObjectURL(url);
+    if (!jgAktif) return;
+    jgLangsungImg = img;
+    const g = jgLangsungData || {};
+    jgLangsungData = {
+      nama: jgEl('l-nama').value.trim(), pemilik: jgEl('l-pemilik').value.trim(), hp: jgEl('l-hp').value.trim(),
+      keterangan: jgEl('l-keterangan').value.trim(), lat: g.lat, long: g.long,
+      waktu: new Date().toLocaleString('id-ID')
+    };
+    jgLangsungCetak();
+    jgLangsungRingkasan();
+    jgKeLangkah('langsung-konfirmasi');
+  } catch (err) {
+    if (jgAktif) tampilAlert('error', 'Foto Bermasalah', err.message || 'Foto tidak bisa diproses.');
+  } finally {
+    jgLangsungSedangFoto = false;
+  }
+}
+
+// Foto digambar lebar 800 + kotak watermark gelap di bawah (gaya sama dengan cetakWatermark Toko Baru).
+function jgLangsungCetak() {
+  const canvas = jgEl('canvas'); const ctx = canvas.getContext('2d');
+  const d = jgLangsungData;
+  const maxWidth = 800; const skala = maxWidth / jgLangsungImg.naturalWidth;
+  canvas.width = maxWidth; canvas.height = Math.round(jgLangsungImg.naturalHeight * skala);
+  ctx.drawImage(jgLangsungImg, 0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; const rectHeight = 150; ctx.fillRect(0, canvas.height - rectHeight, canvas.width, rectHeight);
+  ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#FFD700'; const startY = canvas.height - 125; const lineGap = 22;
+  ctx.fillText('WAKTU : ' + d.waktu, 15, startY);
+  ctx.fillText('TITIK JOGJA : ' + d.nama, 15, startY + lineGap);
+  ctx.fillText('PENCARI : ' + jgEl('pencari-val').value, 15, startY + (lineGap * 2));
+  ctx.fillText('LATITUDE : ' + d.lat, 15, startY + (lineGap * 3));
+  ctx.fillText('LONGITUDE : ' + d.long, 15, startY + (lineGap * 4));
+}
+
+function jgLangsungRingkasan() {
+  const d = jgLangsungData;
+  const baris = [
+    ['Pencari', jgEl('pencari-val').value], ['Waktu', d.waktu], ['Nama Warung', d.nama], ['Pemilik', d.pemilik || '-'],
+    ['No WA', d.hp || '-'], ['Lat/Long', d.lat.toFixed(5) + ', ' + d.long.toFixed(5)], ['Keterangan', d.keterangan || '-']
+  ];
+  const box = jgEl('ringkasan-l');
+  box.innerHTML = '';
+  baris.forEach(([k, v]) => {
+    const p = document.createElement('p');
+    const b = document.createElement('strong'); b.textContent = k + ': ';
+    p.appendChild(b); p.appendChild(document.createTextNode(v));
+    box.appendChild(p);
+  });
+}
+
+function jgLangsungEdit() { jgKeLangkah('langsung'); }
+
+function jgLangsungKirim() {
+  const btn = jgEl('btn-l-kirim');
+  const d = jgLangsungData;
+  if (!d || !jgLangsungImg) return;
+  tampilLoadingTombol(btn);
+  setTimeout(() => {
+    let payload;
+    try {
+      payload = {
+        pencari: jgEl('pencari-val').value, nama: d.nama, pemilik: d.pemilik, hp: d.hp, lat: d.lat, long: d.long,
+        waktuFoto: d.waktu, alamat: '', keterangan: d.keterangan, statusLokasi: 'GPS langsung',
+        fotoBase64: kompresCanvasKeDataUrl(jgEl('canvas'))
+      };
+    } catch (err) {
+      sembunyikanLoadingTombol(btn);
+      return tampilAlert('error', 'Gagal Memproses', err.message || 'Terjadi kesalahan saat menyiapkan data.');
+    }
+    jalankanFetchAPI('submitTitikJogja', payload).then(res => {
+      sembunyikanLoadingTombol(btn);
+      if (res && res.success) {
+        tampilAlert('success', 'Berhasil', res.message || 'Titik Jogja tersimpan.');
+        jgLangsungBersihkan();
+      } else tampilAlert('error', 'Gagal', (res && res.message) || 'Terjadi kesalahan.');
+    }).catch(err => {
+      sembunyikanLoadingTombol(btn);
+      tampilAlert('error', 'Koneksi Gagal', err.message || 'Gagal mengirim data ke server.');
+    });
+  }, 50);
+}
+
+function jgLangsungBersihkan() {
+  ['l-nama', 'l-pemilik', 'l-hp', 'l-keterangan'].forEach(k => { jgEl(k).value = ''; });
+  jgEl('ringkasan-l').innerHTML = '';
+  const c = jgEl('canvas'); c.width = 1; c.height = 1;
+  jgLangsungImg = null; jgLangsungData = null;
+  if (jgAktif) jgKeLangkah('foto');
 }

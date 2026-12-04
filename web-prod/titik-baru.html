@@ -106,6 +106,7 @@
                 <input type="hidden" id="jg-pencari-val">
                 <ul id="jg-pencari-list" class="custom-select-list"></ul>
               </div></div>
+            <button type="button" class="btn-danger" id="jg-btn-langsung" onclick="jgBukaLangsung()">Ambil Foto Langsung</button>
             <button type="button" class="btn-primary" id="jg-btn-galeri" onclick="jgBukaGaleri()">Pilih Foto dari Galeri</button>
             <p id="jg-status" class="hidden">Membaca watermark…</p>
             <input type="file" id="jg-file" accept="image/*" class="hidden">
@@ -125,9 +126,26 @@
             <div id="jg-peta"></div>
             <p id="jg-peta-gagal" class="hidden" style="font-size:13px;color:#B45309;margin:0 0 12px;">Peta tidak bisa dimuat, cek koordinat manual.</p>
             <div class="form-group"><label>Waktu Foto:</label><input type="text" id="jg-waktu"><span class="jg-info" id="jg-info-waktu"></span></div>
-            <div class="form-group"><label>Alamat:</label><input type="text" id="jg-alamat"><span class="jg-info" id="jg-info-alamat"></span></div>
             <div class="form-group"><label>Catatan / Keterangan (Opsional):</label><textarea id="jg-keterangan" rows="2"></textarea></div>
             <label class="jg-yakin hidden" id="jg-kotak-yakin"><input type="checkbox" id="jg-yakin"><span>Saya sudah memastikan titik di peta sesuai lokasi warung</span></label>
+          </div>
+
+          <div id="jg-langkah-langsung" class="hidden">
+            <div class="form-group"><label>Nama Warung:</label><input type="text" id="jg-l-nama" placeholder="Contoh: Ajwa Soto"></div>
+            <div class="form-group"><label>Pemilik:</label><input type="text" id="jg-l-pemilik" placeholder="Nama Pemilik"></div>
+            <div class="form-group"><label>No WA:</label><input type="text" inputmode="numeric" id="jg-l-hp" placeholder="08..."></div>
+            <div class="form-group"><label>Catatan / Keterangan (Opsional):</label><textarea id="jg-l-keterangan" rows="2" placeholder="Dekat gang masjid..."></textarea></div>
+            <p style="font-size: 12px; color: var(--warning); text-align: center; font-weight: 600; margin-bottom: 10px;">Pastikan GPS/Lokasi HP aktif sebelum mengambil foto.</p>
+            <button type="button" class="btn-danger" id="jg-l-ambil" onclick="jgLangsungAmbilFoto()">Ambil Foto</button>
+            <button type="button" class="btn-secondary" onclick="jgKeLangkah('foto')">Kembali</button>
+            <input type="file" id="jg-kamera" accept="image/*" capture="environment" class="hidden">
+          </div>
+
+          <div id="jg-langkah-langsung-konfirmasi" class="hidden">
+            <h3 style="text-align:center; color: var(--warning-hover);">Cek Kembali Data!</h3>
+            <canvas id="jg-canvas" style="width:100%;"></canvas>
+            <button type="button" class="btn-secondary" style="margin-top:8px;" onclick="jgLangsungUlangiFoto()">Ulangi Foto</button>
+            <div class="summary-box" id="jg-ringkasan-l"></div>
           </div>
 
           <div id="jg-langkah-konfirmasi" class="hidden">
@@ -167,6 +185,10 @@
         <div class="dual-btn hidden" id="jg-btn-konfirmasi-group">
           <button class="btn-secondary" onclick="jgKembaliEdit()">Batal &amp; Edit</button>
           <button class="btn-success" id="jg-btn-kirim" onclick="jgKirimFinal()">Kirim Final</button>
+        </div>
+        <div class="dual-btn hidden" id="jg-btn-l-group">
+          <button class="btn-secondary" onclick="jgLangsungEdit()">Batal &amp; Edit</button>
+          <button class="btn-success" id="jg-btn-l-kirim" onclick="jgLangsungKirim()">Kirim Final</button>
         </div>
       </div>
     </div>

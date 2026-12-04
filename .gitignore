@@ -6,3 +6,7 @@ server/.env
 
 node_modules/
 !.env.example
+
+# Foto contoh watermark (berisi data orang sungguhan, repo publik)
+WhatsApp Image *.jpeg
+WhatsApp Image *.jpg
